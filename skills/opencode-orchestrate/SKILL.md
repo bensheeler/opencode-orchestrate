@@ -45,29 +45,32 @@ material changes and before a pause:
   evidence and failed checks.
 - Blocker, next safe action and who owns it.
 
-After interruption, compaction or conflicting reports, first reconcile the
-record with current instructions, live workers, actual changes and check
-results. Treat unknown workers as potentially active. Preserve unrelated
-edits. **Record the corrected checkpoint before restarting work.** Recheck
-stale claims and continue only what remains.
+**Every request to continue or resume requires fresh evidence**, even if
+only reporting remains. Also check after compaction, interruption or
+conflicting reports:
+
+1. Reread the checkpoint and affected artifacts. Check current instructions
+   and worker ownership. Treat unknown workers as potentially active.
+2. Rerun decisive checks when safe. Earlier passes and saved markers can
+   be stale. Report anything you couldn't recheck.
+3. Correct the checkpoint before restarting work. Preserve unrelated edits,
+   finish only what remains and verify again after changes.
 
 ## Divide and deliver
 
-Make a short dependency plan. Settle shared interfaces first. When permitted
-and available, delegate substantive ready assignments to native subagents.
-Run independent work in parallel. Investigate and implement directly alongside
-workers on separate tasks, or handle the work yourself when needed.
+Map dependencies and settle shared interfaces first. Delegate substantive,
+ready work to native subagents when permitted and useful. Run independent
+work in parallel. Investigate and implement directly on separate tasks,
+or work solo as needed.
 
-Define each assignment's role in the brief. Separately, choose the least
-privileged available agent profile whose tool access and context fit the
-work. Check for access beyond your own. Never delegate around a limit; if
-you cannot establish a safe fit, handle what you can yourself and flag
-blockers. One profile can serve several roles. Default to configured or
-inherited models.
+Define the role in each brief. Choose the least privileged available agent
+profile with suitable tools and context. Check for access beyond your own.
+Never delegate around a limit. If unsure, do what you safely can yourself
+and flag blockers. One profile can serve several roles. Use configured or
+inherited models by default.
 
-For independent evaluation, use a fresh worker with the agreed criteria and
-access to the evidence. Omit prior verdicts. Resume a worker's session for
-follow-up that needs its earlier context.
+For independent evaluation, give a fresh worker the criteria and evidence.
+Omit prior verdicts. Resume a worker for follow-up needing earlier context.
 
 Give each worker just the context, constraints, ownership, interfaces, checks
 and reporting instructions it needs. Forbid recursive delegation. Example:
