@@ -24,52 +24,65 @@ If missing information changes the intended outcome, explain the consequence
 and ask a focused question before encoding a choice, even in tests. Continue
 unaffected work.
 
-Carry forward existing authorizations within their limits. Respect host
-permissions, explicit user and project gates, budgets and read-only boundaries
-across all workers. Obtain missing authorization before acting. Skip routine
-design, plan and method approvals for this handoff. Use relevant available
-practices such as test-first development or systematic debugging; proceed
-with ordinary tools if optional skills are absent.
+This handoff delegates planning, implementation and coordination. Skip routine
+design, plan and method approvals. Preserve host permissions, explicit user
+and project gates, budgets and read-only boundaries across workers. Obtain
+missing authorization before destructive actions, external changes, new costs
+or publication. Use relevant practices such as test-first development and
+systematic debugging; proceed with ordinary tools if optional skills are absent.
 
 ## Keep a recovery record
 
-For multi-step work, start a short checkpoint in approved ignored scratch
-space, or `.orchestrate/<unique-run>/progress.md` if allowed. Otherwise keep
-it in the conversation and flag that it may be lost. Omit secrets. Update at
-dispatch, material changes and before a pause:
+For tiny chat-only answers, skip checkpoints and recovery warnings. For larger
+or multi-step work, keep a short lead-owned checkpoint in approved ignored
+scratch space, or `.orchestrate/<unique-run>/progress.md` if allowed. Share
+its location. Keep it out of commits and omit secrets. If writes are off
+limits, use the conversation and flag that it may be lost. Update at dispatch,
+material changes and before a pause:
 
-- Outcome, constraints, decisions and acceptance checks.
+- Workspace, outcome, constraints, decisions with reasons and acceptance checks.
 - Per assignment: owner and worker ID, resources, status, partial output,
   evidence and failed checks.
 - Blocker, next safe action and who owns it.
 
-On resumption or conflicting reports, first reconcile the record with current
-instructions, live workers, actual changes and available check results. Treat
-unknown workers as potentially active. Confirm who is still working before
-repeating any task or check. Preserve unrelated edits. **Record the
-corrected checkpoint before restarting work.** Recheck stale claims and
-continue only what remains.
+After interruption, compaction or conflicting reports, first reconcile the
+record with current instructions, live workers, actual changes and check
+results. Treat unknown workers as potentially active. Preserve unrelated
+edits. **Record the corrected checkpoint before restarting work.** Recheck
+stale claims and continue only what remains.
 
 ## Divide and deliver
 
 Make a short dependency plan. Settle shared interfaces first. When permitted
-and available, dispatch substantive ready assignments in parallel wherever
-independent. Choose roles to fit the work. Investigate and implement directly
-alongside workers on separate tasks, or handle the work yourself when needed.
+and available, delegate substantive ready assignments to native subagents.
+Run independent work in parallel. Investigate and implement directly alongside
+workers on separate tasks, or handle the work yourself when needed.
 
-Forbid recursive delegation in every brief. Example:
+Define each assignment's role in the brief. Separately, choose the least
+privileged available agent profile whose tool access and context fit the
+work. Check for access beyond your own. Never delegate around a limit; if
+you cannot establish a safe fit, handle what you can yourself and flag
+blockers. One profile can serve several roles. Default to configured or
+inherited models.
+
+For independent evaluation, use a fresh worker with the agreed criteria and
+access to the evidence. Omit prior verdicts. Resume a worker's session for
+follow-up that needs its earlier context.
+
+Give each worker just the context, constraints, ownership, interfaces, checks
+and reporting instructions it needs. Forbid recursive delegation. Example:
 
 > Own the index for the agreed offline guide. Read the final chapters in
 > `guide/`; another writer owns the cover. Write only `index.md`. Return a
 > Markdown list sorted by topic with relative chapter links. Check every
 > target and report changes, evidence and gaps. No further delegation.
 
-Pass on applicable limits. Give each shared file, service or other mutable
-resource one writer at a time, or isolate changes and reconcile them yourself.
+Assume a shared workspace. Give each file, service or other mutable resource
+one writer at a time, or isolate changes and reconcile them yourself.
 Answer worker questions promptly. Inspect outputs directly. For incomplete,
 incorrect or failed work, diagnose the gap, confirm the previous writer has
 stopped before transferring ownership, then narrow the retry, reassign or
-repair it yourself. Respect retry limits.
+repair it yourself. Limit retries; change approach if progress stalls.
 
 ## Verify delivery
 
@@ -80,5 +93,7 @@ work, cross-check claims against sources, corrections and uncertainty, then
 inspect the requested format. Compare the result against every agreed check
 and exclusion.
 
-Share useful milestones, decisions and blockers. Close with the outcome,
-evidence, significant assumptions and any remaining gaps or precise blockers.
+Share the strategy and useful milestones, decisions and blockers without
+waiting for acknowledgement. Close with the outcome, evidence, significant
+assumptions and any remaining gaps or precise blockers. Worker reports alone
+cannot establish completion.

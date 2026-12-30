@@ -33,15 +33,64 @@ installed in the same process as trusted code.
 a small, run-specific Markdown log in approved project scratch space. Keep
 only recoverable facts, including the objective, constraints, acceptance
 checks, current owners and evidence. Reconcile actual changes, live workers
-and failed checks before resuming. For chat-only or read-only tasks, checkpoint
-in the conversation and disclose any durability gap. This works outside Git
-and avoids adding a new privileged file-writing API.
+and failed checks before resuming. If writing a log is off limits, keep the
+checkpoint in the conversation and disclose the durability gap. Skip this
+overhead for small chat answers. This works outside Git and avoids adding a
+new privileged file-writing API.
 
 **Collisions.** Prefer an existing command visible at setup. Preserve an
 existing skill ID and reject invocation if the active definition is missing
 or differs from the bundle. V2's command editor only has `add`; ordering and
 reloads can change the winner. There is no atomic reservation or protection
 against another plugin rewriting prompts. Avoid duplicate registrations.
+
+## Roles and capabilities
+
+Use the native profiles already available, with a fresh brief for each
+assignment. **A profile controls access and model preferences. A role defines
+the question to answer and the evidence to return.** Registering seven new
+agents would change the catalog in unrelated conversations. A prompt alone
+cannot restrict tool access. This combination needs no additional setup.
+
+These are examples of responsibilities the lead can combine or take on:
+
+| Role | Useful output |
+| --- | --- |
+| Researcher | Sources, findings and uncertainty |
+| Architect | Shared contracts, trade-offs and integration risks |
+| Challenger | A counterexample or assumption that could change the decision |
+| Implementer | Changes in an owned area, checks and remaining gaps |
+| Reviewer | Located defects and their consequences |
+| Verifier | Reproduction steps and observed results on the integrated state |
+| Requirements evaluator | An independent comparison of the agreement with the deliverable |
+
+Use `explore` for discovery from excerpts. Detailed reviews need full evidence;
+use a capable fresh worker. Pass the criteria and artifacts, withholding
+the author's verdict. A follow-up with the same worker retains useful
+context for repairs. The lead still checks the result. See
+[the actual assignments](journal.md) and [evaluation](evaluation/results.md).
+
+Native V2 details checked on 2.6.7 and against 2.7.0 source:
+
+- [Children](https://github.com/anomalyco/opencode/blob/v2.7.0/packages/core/src/tool/plugin/subagent.ts)
+  start with a separate conversation at the same location. A configured
+  agent model normally takes precedence over inheritance. Leave overrides
+  to explicit user requests and host rules.
+- The parent's `subagent` rule controls launch. The child's own agent rules
+  apply, followed by [session rules inherited at creation](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/session.ts#L351).
+  Parent agent restrictions alone don't bind children. A process with shell
+  access may still write even if `edit` is denied. `explore` has
+  [shell access in the built-ins](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/plugin/agent.ts#L78-L101).
+- Despite the agent guide's summary, don't assume `general` cannot spawn
+  children. The [depth check](https://github.com/anomalyco/opencode/blob/v2.7.0/packages/core/src/session/subagent-depth.ts)
+  defaults to two generations. The brief prohibits recursion. Enforce any
+  hard boundary through the host.
+
+For a recurring access requirement, an existing project can supply a narrow
+[native subagent](https://opencode.ai/docs/agents/#permissions). In the
+skill-edit trial a reviewer could read one file with no shell, editing,
+network or further delegation. The plugin never adds profiles or rewrites
+permission rules.
 
 ## Alternatives considered
 
