@@ -3,16 +3,40 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { lstatSync, realpathSync } from "node:fs"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from "node:path"
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const id = 'opencode-orchestrate'
 const skillFile = `skills/${id}/SKILL.md`
+
+function sandboxParent() {
+  const parent = realpathSync(tmpdir())
+  const system = process.platform === "darwin" ? "/Library/Application Support/opencode"
+    : process.platform === "win32" ? join(process.env.ProgramData, "opencode") : "/etc/opencode"
+  const paths = [system]
+  for (let dir = parent; ; dir = dirname(dir)) {
+    for (const name of ["opencode.json", "opencode.jsonc", ".opencode", ".git"]) {
+      paths.push(join(dir, name))
+    }
+    if (dirname(dir) === dir) break
+  }
+  for (const path of paths) {
+    if (lstatSync(path, { throwIfNoEntry: false })) {
+      throw new Error(`Inherited OpenCode configuration or project: ${path}`)
+    }
+  }
+  const { uid, mode } = lstatSync(parent)
+  if (process.getuid && (uid !== process.getuid() || (mode & 0o022))) {
+    throw new Error("Set TMPDIR to a trusted, user-owned directory")
+  }
+  return parent
+}
 
 function install(sandbox) {
   const npm = (...args) => execFileSync('npm', [
@@ -31,7 +55,7 @@ function install(sandbox) {
 
 // The only stand-in is the model: capture the OpenAI-compatible request and
 // terminate the turn without tool calls. Do not print prompts or server auth.
-async function recorder(t, requests) {
+async function recorder(cleanup, requests) {
   const server = createServer(async (req, res) => {
     if (req.method !== 'POST' || req.url !== '/v1/chat/completions') {
       res.writeHead(404).end()
@@ -51,11 +75,12 @@ async function recorder(t, requests) {
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  cleanup.use(server)
+  cleanup.defer(() => server.closeAllConnections())
   return `http://127.0.0.1:${server.address().port}/v1`
 }
 
-async function start(t, sandbox, cwd) {
+async function start(cleanup, sandbox, cwd) {
   const password = randomUUID()
   const env = {
     PATH: process.env.PATH, HOME: join(sandbox, 'home'), TMPDIR: sandbox,
@@ -68,11 +93,16 @@ async function start(t, sandbox, cwd) {
   await writeFile(join(env.XDG_CONFIG_HOME, 'opencode/opencode.json'), '{"update":"disable"}')
   const child = spawn(process.env.OPENCODE_BIN || 'opencode',
     ['serve', '--hostname', '127.0.0.1', '--port', '0'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
-  t.after(async () => {
-    if (child.pid && child.exitCode === null && child.signalCode === null) {
-      const exited = once(child, 'exit')
-      child.kill()
-      await exited
+  cleanup.defer(async () => {
+    for (const signal of ["SIGTERM", "SIGKILL"]) {
+      if (!child.pid || child.exitCode !== null || child.signalCode !== null) return
+      child.kill(signal)
+      try {
+        await once(child, "exit", { signal: AbortSignal.timeout(3000) })
+        return
+      } catch (error) {
+        if (signal === "SIGKILL" || error.name !== "AbortError") throw error
+      }
     }
   })
   const base = await new Promise((resolve, reject) => {
@@ -86,7 +116,8 @@ async function start(t, sandbox, cwd) {
     child.stderr.on('data', listen)
     child.once('error', reject)
     child.once('exit', code => reject(new Error(`OpenCode exited on startup (${code})`)))
-    t.signal.addEventListener('abort', () => reject(t.signal.reason), { once: true })
+    const timeout = AbortSignal.timeout(20_000)
+    timeout.addEventListener("abort", () => reject(timeout.reason), { once: true })
   })
   return async (path, body) => {
     const res = await fetch(`${base}/api/${path}`, {
@@ -104,14 +135,20 @@ async function start(t, sandbox, cwd) {
 }
 
 test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async t => {
-  const sandbox = await mkdtemp(join(tmpdir(), 'orchestrate test-'))
-  t.after(() => rm(sandbox, { recursive: true, force: true, maxRetries: 3 }))
+  await using cleanup = new AsyncDisposableStack()
+  const sandbox = await mkdtemp(join(sandboxParent(), "orchestrate test-"))
+  cleanup.defer(() => rm(sandbox, { recursive: true, force: true, maxRetries: 3 }))
   const plugin = install(sandbox)
   const cwd = join(sandbox, 'project')
   const requests = []
-  const baseURL = await recorder(t, requests)
+  const baseURL = await recorder(cleanup, requests)
   const plugins = [plugin]
-  if (process.env.SUPERPOWERS_DIR) plugins.unshift(resolve(process.env.SUPERPOWERS_DIR))
+  if (process.env.SUPERPOWERS_DIR) {
+    const dir = resolve(process.env.SUPERPOWERS_DIR)
+    plugins.unshift(dir)
+    const { version } = JSON.parse(await readFile(join(dir, "package.json"), "utf8"))
+    t.diagnostic(`Superpowers ${version}`)
+  }
   await mkdir(join(cwd, '.opencode/skills'), { recursive: true })
   await writeFile(join(cwd, '.opencode/skills/fixture.md'), 'Keep the fixture marker.')
   const config = {
@@ -129,14 +166,14 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
     ],
   }
   await writeFile(join(cwd, 'opencode.json'), JSON.stringify({ ...config, plugins }))
-  const api = await start(t, sandbox, cwd)
+  const api = await start(cleanup, sandbox, cwd)
   t.diagnostic(`OpenCode ${(await api('info')).version}`)
   const selection = { agent: 'plan', model: { providerID: 'local', id: 'selected', variant: 'default' } }
   const { data: session } = await api('session', { title: 'Orchestration test', ...selection })
   const path = `session/${session.id}`
-  const wait = async () => {
-    await api(`experimental/${path}/wait`, {})
-    const { data: current } = await api(path)
+  const wait = async (target = path) => {
+    await api(`experimental/${target}/wait`, {})
+    const { data: current } = await api(target)
     assert.equal(current.outcome, 'succeeded')
     assert.equal(current.agent, selection.agent)
     assert.deepEqual(current.model, selection.model)
@@ -192,8 +229,12 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
     ...config, skills: [join(plugin, 'skills')],
   }))
   const { data: manual } = await api('session', { title: 'Skill only', location: { directory }, ...selection })
-  await api(`session/${manual.id}/prompt`, { text: 'Use this skill explicitly.', skills: [{ id }] })
-  await api(`experimental/session/${manual.id}/wait`, {})
+  const prompt = "Use this skill explicitly."
+  const before = requests.length
+  await api(`session/${manual.id}/prompt`, { text: prompt, skills: [{ id }] })
+  await wait(`session/${manual.id}`)
+  assert.ok(requests.length > before, "No standalone provider request")
+  assert.ok(input().includes(prompt))
   assert.ok(input().includes(body))
   assert.ok(!input().includes(marker), 'Session context leaked')
   const query = `?location[directory]=${encodeURIComponent(directory)}`
