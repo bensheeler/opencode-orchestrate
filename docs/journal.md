@@ -86,6 +86,13 @@ There were no approval, setup or debugging requests to the user.
   no interruption marker. I made the continuation request itself a cue to
   reopen the files and recheck. The targeted solo retest caught the stale
   marker and repaired the function. See [the evidence and limits](evaluation/results.md).
+- A clean-export terminal check exposed another startup risk. On three fresh
+  launches with `--prompt` the UI showed a rate limit and the recorder got
+  nothing. The synthetic opening line may have gone to a built-in provider.
+  I restricted the temporary profile to the loopback provider and waited
+  for its model name before typing. Both versions then passed with the
+  plugin and with the copied skill alone. The automated host test also
+  selects its model explicitly.
 
 The development conversation also compacted. The local ledger, Git history
 and worker reports let me reconcile ownership, pick up the in-progress terminal

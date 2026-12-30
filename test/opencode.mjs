@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { lstatSync, realpathSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -99,7 +99,13 @@ async function start(cleanup, sandbox, cwd) {
     env[`XDG_${key}`] = join(sandbox, key)
   }
   await mkdir(join(env.XDG_CONFIG_HOME, 'opencode'), { recursive: true })
-  await writeFile(join(env.XDG_CONFIG_HOME, 'opencode/opencode.json'), '{"update":"disable"}')
+  await writeFile(join(env.XDG_CONFIG_HOME, 'opencode/opencode.json'), JSON.stringify({
+    update: 'disable',
+    policies: [
+      { action: 'provider.use', resource: '*', effect: 'deny' },
+      { action: 'provider.use', resource: 'local', effect: 'allow' },
+    ],
+  }))
   const child = spawn(process.env.OPENCODE_BIN || 'opencode',
     ['serve', '--hostname', '127.0.0.1', '--port', '0'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
   cleanup.defer(async () => {
@@ -259,7 +265,10 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
     const { data } = await api('session', { title, location: { directory }, ...selection })
     return { path: `session/${data.id}`, query: `?location[directory]=${encodeURIComponent(directory)}` }
   }
-  const manual = await project('Skill only', { skills: [join(plugin, 'skills')] })
+  const destination = join(sandbox, 'Skill only', '.opencode', skillFile)
+  await mkdir(dirname(destination), { recursive: true })
+  await copyFile(join(plugin, skillFile), destination)
+  const manual = await project('Skill only')
   const prompt = 'Use this skill explicitly.'
   const before = requests.length
   await api(`${manual.path}/prompt`, { text: prompt, skills: [{ id }] })

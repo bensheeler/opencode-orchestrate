@@ -55,6 +55,8 @@ code and skill matched the listed commits: **A** `84c302a` (initial),
 **B** `8180c85` (roles and checkpoints), **C** `5ce3625` (resume guidance).
 The fixture's A/B/C *functions* are named below to avoid confusion.
 
+See the [per-run prompts, skills and limits](runs.md).
+
 | # | Observation | Verdict |
 | --- | --- | --- |
 | 1 | Both notes conversations discussed how to “orchestrate” a comparison without tools or an attachment before the signal. The host test also quoted the literal command. | Pass · A, C |
@@ -73,8 +75,7 @@ The fixture's A/B/C *functions* are named below to avoid confusion.
 I inspected the fixture changes, reran the suites and kept independent
 checks outside the workers' directories. One of the ten conversations used
 candidate A to edit a disposable copy of its skill with one restricted reviewer.
-See the
-[journal](../journal.md) for the integration decision.
+See the [journal](../journal.md) for the integration decision.
 
 ## Reproducing the two fault tests
 
