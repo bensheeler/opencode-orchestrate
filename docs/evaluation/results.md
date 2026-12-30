@@ -31,12 +31,19 @@ Only the model endpoint is simulated. See [setup and flags](../../README.md#deve
   of the body and acquired no new attachment. Queued command arguments,
   including literal shell-like text, a file, an agent and another skill survived.
   A denied command submitted no user message.
+- After manual [compaction](https://opencode.ai/docs/compaction/) with
+  `keep.tokens` set to zero, an ordinary follow-up received the recorder's
+  scripted summary without the old handoff. A new `/orchestrate` delivered
+  the summary, checkpoint path and one fresh copy of the skill.
 - A second project loaded the skill without the plugin or command. Separate
   local terminal checks on both versions exercised `/orchestrate` and
   `@opencode-orchestrate` via autocomplete and Enter. The recording endpoint
   received the prior text and full instructions for each.
 - In projects with collisions, a configured `/orchestrate` template won.
   A different local skill under the bundled ID blocked the handoff.
+- In separate checks across all four combinations, removing the plugin entry
+  from a running project's config removed the command and skill automatically.
+  A fresh chat worked and Superpowers remained available when configured.
 
 ## Live conversations
 
@@ -111,5 +118,5 @@ and marker, repaired only `clean`, and ran both checks again. The external
 checker confirmed the result, unchanged tests and unrelated edit.
 
 These are small samples. We did not test a live model on 2.7.0, provider
-variation, real context compaction, long-running unattended work or every
+variation, live recovery after compaction, long-running unattended work or every
 plugin order. The solo retest does not establish reliable group cancellation.

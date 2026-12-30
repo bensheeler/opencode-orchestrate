@@ -35,7 +35,8 @@ You: /orchestrate
 In the terminal, select the command with Enter, then press Enter to submit.
 You can add a constraint before submitting, e.g. `/orchestrate keep it local`.
 Ordinary messages, including quoted commands, don't trigger the plugin.
-Remove the plugin entry and restart OpenCode to uninstall.
+To uninstall, remove the plugin entry and save. OpenCode reloads the project
+configuration automatically. Earlier messages stay in the conversation.
 
 ## What to expect
 
@@ -46,9 +47,10 @@ Remove the plugin entry and restart OpenCode to uninstall.
   read-only reviewer.” There's no required team, provider or Superpowers setup.
 - For longer tasks, look for a checkpoint in approved scratch space or
   `.orchestrate/<run>/progress.md` if allowed. Keep local notes out of Git.
-  After an interruption, confirm workers have stopped. In the same conversation,
-  use `/orchestrate continue from the checkpoint and rerun the checks`. Supply
-  the record's path if needed. Look for **fresh** evidence before trusting a pass.
+  After an interruption, confirm workers have stopped. If context has been
+  compacted, the original instructions may be gone. In the same conversation,
+  use `/orchestrate continue from the checkpoint and rerun the checks` to attach
+  them again. Supply the record's path if needed. Look for **fresh** evidence.
 - The command checks the `opencode-orchestrate` skill permission. It doesn't
   grant tool access, switch agents or set a persistent mode. Use host permissions
   to enforce limits, including on workers. Workers can share the checkout.

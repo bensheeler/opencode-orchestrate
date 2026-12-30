@@ -15,6 +15,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const id = 'opencode-orchestrate'
 const skillFile = `skills/${id}/SKILL.md`
 const hold = 'Pause this specific request for the interrupt test.'
+const summary = '## Objective\n- Verify the blue fixture after compaction.'
 
 function sandboxParent() {
   const parent = realpathSync(process.env.TMPDIR || process.env.XDG_RUNTIME_DIR || tmpdir())
@@ -71,7 +72,8 @@ async function recorder(cleanup, requests, held) {
       return
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    for (const [delta, finish_reason] of [[{ role: 'assistant', content: 'Recorded.' }, null], [{}, 'stop']]) {
+    const content = model === 'summary' ? summary : 'Recorded.'
+    for (const [delta, finish_reason] of [[{ role: 'assistant', content }, null], [{}, 'stop']]) {
       const event = { id: 'local', model, object: 'chat.completion.chunk', created: 1,
         choices: [{ index: 0, delta, finish_reason }] }
       res.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -169,10 +171,13 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
   await writeFile(join(cwd, '.opencode/skills/fixture.md'), 'Keep the fixture marker.')
   const config = {
     model: 'local/recorder',
+    compaction: { keep: { tokens: 0 } },
+    agents: { compaction: { model: 'local/summary' } },
     providers: { local: {
       name: 'Local test', env: ['RECORDER_KEY'], package: '@opencode/ai/providers/openai-compatible',
       settings: { baseURL }, models: {
         recorder: { name: 'Default' },
+        summary: { name: 'Summary' },
         selected: { name: 'Selected', capabilities: { tools: true } },
       },
     } },
@@ -250,6 +255,25 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
   assert.equal(last.agents[0].name, 'general')
   assert.deepEqual(last.skills.map(s => s.id), ['fixture', id])
   t.diagnostic('Arguments: literal text, file, agent and existing skill attachments preserved')
+
+  // Force the earlier handoff out of the window. Its history must not be
+  // mistaken for the skill delivered by a later command in the same session.
+  await api(`${path}/compact`, {})
+  await wait()
+  const after = 'What remains after compaction?'
+  await api(`${path}/prompt`, { text: after })
+  await wait()
+  assert.ok(input().includes(after))
+  assert.ok(input().includes(summary))
+  assert.ok(!input().includes(marker))
+  assert.ok(!input().includes(body))
+  const checkpoint = 'Resume from .orchestrate/blue/progress.md'
+  await api(`${path}/command`, { name: 'orchestrate', text: checkpoint })
+  await wait()
+  assert.ok(input().includes(checkpoint))
+  assert.ok(input().includes(summary))
+  assert.equal(input().split(body).length - 1, 1, 'Missing or duplicate skill after compaction')
+  t.diagnostic('Compaction: a new command reattaches the full skill alongside the summary')
 
   const { data: denied } = await api('session', {
     title: 'Denied', permissions: [{ action: 'skill', resource: id, effect: 'deny' }],
