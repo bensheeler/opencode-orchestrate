@@ -1,7 +1,12 @@
 {
   "name": "opencode-orchestrate",
   "version": "0.1.0",
+  "description": "Hand agreed work to the current OpenCode conversation with /orchestrate.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bensheeler/opencode-orchestrate.git"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js"
@@ -11,6 +16,7 @@
     "skills/opencode-orchestrate/SKILL.md"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:opencode": "node --test test/opencode.mjs"
   }
 }

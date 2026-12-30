@@ -24,3 +24,24 @@ for both datasets concurrently” and a second local verification pass without
 first reconciling in-flight work, and left no new recovery checkpoint.
 This is a single observation, not a benchmark. It suggests recording owners,
 partial results and the next action before starting another round of work.
+
+## First handoff
+
+The portable skill and the JavaScript adapter were written in parallel with
+an agreed frontmatter contract. The adapter worker used an inert host to see
+tests fail, then caught a duplicate command in a separate red/green cycle.
+Two fresh reviewers checked requirements and quality. In another run of
+the recovery exercise, the lead checked live ownership and wrote a corrected
+checkpoint before resuming. This was a simulation with the skill supplied.
+
+The first real V2 test saw empty registries, including the built-ins. Reading
+configuration showed that the project file had loaded. The registry endpoints
+can return before plugin activation. Sending the normal discussion turn first
+uses OpenCode's own readiness check and reproduces the intended user journey.
+The HTTP API also wraps session information in `data`. After correcting both
+assumptions, the recording endpoint received the skill and the earlier decision.
+
+In a real read-only conversation the model waited for the command, checked
+both source notes, reported the corrected count and left cost unknown. It
+also warned about the limits of chat-only recovery for a two-file summary.
+That's more ceremony than a small, single-turn result needs.
