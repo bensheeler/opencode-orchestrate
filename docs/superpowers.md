@@ -19,13 +19,13 @@ may change. Paths are relative to the package root.
   logs test output but adds no failed attempt to the ledger. The finish
   instructions remove the workspace after a clean review.
 
-## Proposed behavior for `/orchestrate`
+## Decisions for `/orchestrate`
 
 For settled scope, `/orchestrate` delegates process decisions to the lead:
 planning depth, execution method, sequencing and review. Explicit user gates,
 project constraints and host permissions remain binding. The command does
-not rewrite other skills or require Superpowers. These are design decisions,
-not results from running the command.
+not rewrite other skills or require Superpowers. This table records intended
+responsibilities; the live comparison below covers a small subset.
 
 Each row refers to `skills/<name>/SKILL.md`. **Provide** means supply an
 independent workflow; **inherit** means honor applicable local practice.
@@ -57,6 +57,22 @@ evidence. After interruption or a missing report, reconcile active workers
 and actual changes before reassigning work. Supply missing context or narrow
 the task. Exhausted retries leave unresolved blockers visible and dependent
 work on hold.
+
+## What happened with both installed
+
+In [cases 9 and 10](evaluation/results.md), the same test-first handoff
+finished with four tests passing both ways. With Superpowers 7.0.2, the
+lead loaded five additional skills, including planning workflows. It kept
+the already agreed scope, used one checkpoint and finished without asking
+for another approval. The host denied an external read of a testing guide;
+the lead used the available instructions and continued. Without Superpowers
+it used ordinary file tools and the same test commands.
+
+This leaves some real overlap. For example, a project can explicitly require
+plan approval or serialized changes, and another plugin can inject instructions
+on every turn. This plugin cannot arbitrate those requirements in code. For
+this project's development, the user explicitly waived repeated approvals and
+authorized parallel implementation.
 
 ## Supporting sources and license
 

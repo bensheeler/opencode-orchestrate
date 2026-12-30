@@ -9,15 +9,16 @@ detail after compaction, so the lead needs a recoverable record.
 
 1. OpenCode loads the package's default server export. `setup` reads the
    bundled `skills/opencode-orchestrate/SKILL.md` relative to the module,
-   registers a hidden skill and adds the `orchestrate` command. There is no
-   session hook, automatic trigger, custom agent or prompt on startup.
+   registers a skill hidden from the model's advertised list and adds the
+   `orchestrate` command. There is no session hook, automatic trigger, custom
+   agent or prompt on startup.
 2. The command checks the session's `skill` permission and the selected
    definition. It submits a user prompt with a structured skill attachment
    to the invoking session. Preserve delivery, arguments, mentions, files,
    agents and other skills. Keep the current agent, model and restrictions.
 3. OpenCode supplies the Markdown body. The lead uses native tools, including
    background subagents where permitted. It owns integration and acceptance.
-   A read-only agent stays read-only. The plugin creates no workers by itself.
+   The plugin keeps current agent permissions and creates no workers by itself.
 4. The workflow ends with that assignment or a stop request. Like other
    messages, the handoff remains in session history. There is no toggle,
    polling loop, background service or automatic resumption.
@@ -38,6 +39,15 @@ checkpoint in the conversation and disclose the durability gap. Skip this
 overhead for small chat answers. This works outside Git and avoids adding a
 new privileged file-writing API.
 
+**Interruption.** A V2 [child report](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/session/subagent-completion.ts)
+can wake the parent, even on cancellation. Do not assume a single API interrupt
+stops a whole tree. Also, [conversion of session history](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/core/src/session/runner/to-llm-message.ts)
+omits idle entries. In a recorded request the model saw the old instructions
+and the continuation with no interruption notice between them. The skill
+therefore treats a request to continue as a reason to check the current
+artifacts again. A new `/orchestrate` reattaches the instructions if compaction
+removed them. No plugin hook scans unrelated turns for “continue.”
+
 **Collisions.** Prefer an existing command visible at setup. Preserve an
 existing skill ID and reject invocation if the active definition is missing
 or differs from the bundle. V2's command editor only has `add`; ordering and
@@ -47,10 +57,12 @@ against another plugin rewriting prompts. Avoid duplicate registrations.
 ## Roles and capabilities
 
 Use the native profiles already available, with a fresh brief for each
-assignment. **A profile controls access and model preferences. A role defines
+assignment. **A profile sets agent permissions and model preferences. A role defines
 the question to answer and the evidence to return.** Registering seven new
-agents would change the catalog in unrelated conversations. A prompt alone
-cannot restrict tool access. This combination needs no additional setup.
+agents would change the catalog in unrelated conversations. A library of
+role templates would repeat the same brief structure and could drift from
+local rules. A prompt alone cannot restrict tool access. The skill instead
+gives the lead one example brief to adapt, with no additional setup.
 
 These are examples of responsibilities the lead can combine or take on:
 
