@@ -14,6 +14,42 @@ async function bundledSkill() {
   return { id, name: id, description: header[2], autoinvoke: false, path, content }
 }
 
+async function guardInterruptions(ctx) {
+  // Compaction drops both the command metadata and the interrupted idle
+  // entry. Retain only the command state until a new user turn arrives.
+  const compacted = new Map()
+  async function state({ sessionID, messages }) {
+    const previous = compacted.get(sessionID)
+    if (!previous && !messages.some(message => message.metadata?.[id] === true)) return
+    // Provider messages omit idle outcomes; the stored context includes them.
+    const history = await ctx.session.context({ sessionID })
+    const turn = history.findLastIndex(message => message.type === "user")
+    const user = history[turn]
+    if (user && (user.metadata?.[id] !== true || !user.skills?.some(skill => skill.id === id))) {
+      compacted.delete(sessionID)
+      return
+    }
+    if (!user && !previous) return
+    const command = user?.id ?? previous.command
+    const interrupted = history.some((message, i) =>
+      i > turn && message.type === "idle" && message.outcome === "interrupted")
+    const alreadyPaused = previous?.paused && previous.command === command
+    return { command, paused: interrupted || Boolean(alreadyPaused) }
+  }
+  await ctx.session.hook("compaction", async event => {
+    const current = await state(event)
+    if (current) compacted.set(event.sessionID, current)
+  })
+  await ctx.session.hook("context", async event => {
+    if (!(await state(event))?.paused) return
+    for (const name of Object.keys(event.tools)) delete event.tools[name]
+    event.system.push({
+      type: "text",
+      text: "Orchestration paused: the lead was interrupted. Report the pause and any outstanding work. Wait for the user to resume.",
+    })
+  })
+}
+
 export default {
   id,
   async setup(ctx) {
@@ -24,6 +60,7 @@ export default {
 
     const commands = (await ctx.command.list()).data
     if (commands.some(command => command.name === "orchestrate")) return
+    await guardInterruptions(ctx)
     await ctx.command.transform(editor => {
       editor.add({
         name: "orchestrate",
@@ -38,7 +75,8 @@ export default {
           const skills = [...(prompt.skills ?? [])]
           if (!skills.some(item => item.id === id)) skills.push({ id })
           const text = prompt.text ? `${prompt.text}\n\n${handoff}` : handoff
-          await ctx.session.prompt({ ...prompt, sessionID, delivery, skills, text })
+          const metadata = { ...prompt.metadata, [id]: true }
+          await ctx.session.prompt({ ...prompt, sessionID, delivery, skills, text, metadata })
         },
       })
     })

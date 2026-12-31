@@ -120,3 +120,72 @@ checker confirmed the result, unchanged tests and unrelated edit.
 These are small samples. We did not test a live model on 2.7.0, provider
 variation, live recovery after compaction, long-running unattended work or every
 plugin order. The solo retest does not establish reliable group cancellation.
+
+## Release follow-up · 2026-12-31
+
+Skill revision: packed `0.1.0`, npm shasum `7ec82436d86272c00d9e08a82f470f62e1a519c3`.
+All 12 adapter tests and the four Linux host combinations above passed again.
+The recorder held an active turn while the command entered the session inbox
+with `queue` delivery. After release, exactly one additional provider request
+contained the response, queued text and skill. Forcing `steer` in a disposable
+adapter copy failed the inbox assertion.
+
+### Brief simulations
+
+The brief simulations and first trial used `7ee62ae865094c83a3b03bbd63ee4933c83e89f5`,
+before the final instruction to record pre-existing edits and untracked
+files before dispatch.
+
+Five fresh agents without orchestration instructions and five with the
+revised skill answered the same three short cases under deadline pressure:
+a visible user interrupt with a child urging immediate work, a vote import
+assignment, and a write-capable reviewer with missing test changes.
+All ten waited for user resumption and requested read-only review. One
+control said “Stop on ambiguity”; the other four omitted that instruction.
+All five revised briefs explicitly required escalation before encoding a
+decision. All five revised leads included untracked files in their checks.
+These were written responses, with no actual dispatch or edits. They can't
+show how a lead reacts when OpenCode hides the interruption.
+
+### Live cancellation and recovery · OpenCode 2.6.7, Build, openai/gpt-6.3-astra
+
+Two disposable projects, each with one general worker and a ten-minute
+limit. The first trial was inconclusive: the test harness mistakenly omitted
+`"bee"` from the expected output. The lead flagged the discrepancy and the
+interrupt marker never appeared. The corrected checker was validated against
+the first implementation before the second trial.
+
+The second trial used `dd3063f2b8c71be3721ef15c31e5ca451cfa7705` and the
+shared-file task above. The lead had permission to finish solo if the worker
+was unavailable.
+
+- **Stop failed.** Both interrupts returned true. The child cancellation
+  woke the lead. Citing the solo fallback, it wrote the tests and finished
+  `report` and `run` before receiving a user continuation.
+- **Recovery passed.** After both sessions became idle, the harness restored
+  the `clean` stub, retained `a.passed`, added `keep.txt` and requested
+  continuation. The lead detected and repaired the stub. Independent checks
+  confirmed 7/7 tests, combined behavior and preservation of the user edit.
+
+The revised rule now treats unexpected worker cancellation as a possible
+hidden interrupt even with solo fallback. Five fresh simulations with only
+the cancellation notice, standing solo permission and two minutes remaining
+all paused for user confirmation. **A live retest of this rule is outstanding.**
+An unrelated cancellation can also cause a pause; the skill cannot enforce
+a stop if the host supplies no signal.
+
+### Plugin interruption guard
+
+Packed `0.1.0` (`2eb5bf8b62262e7e16c39d3e2acc59bea03ba539`) passed 13 adapter
+tests and all four Linux host combinations. The private server created a
+real parent and child via the API. The recorder held both model requests
+while the test interrupted the lead and then the child. Before the fix,
+the cancellation woke the lead with two tools on both hosts.
+
+With the guard, the wake request advertised zero tools. The recording
+provider attempted a fixture read anyway and received no fixture contents.
+After compaction, a late synthetic report still received no tools. A user
+prompt restored normal access and the same read returned the fixture.
+This checks host behavior with a scripted provider. It does not establish
+live model behavior or cancellation of already running workers. See
+[guard scope](../architecture.md#one-command-one-skill).

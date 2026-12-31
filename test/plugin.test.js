@@ -13,6 +13,8 @@ const sessionID = "ses_current"
 async function host({ adapter = plugin, commands = [], skills = [], denied = false } = {}) {
   const prompts = []
   const checks = []
+  const history = []
+  let onContext
   const get = key => skills.find(skill => skill.id === key)
   await adapter.setup({
     skill: {
@@ -29,14 +31,23 @@ async function host({ adapter = plugin, commands = [], skills = [], denied = fal
         if (denied) throw new Error("denied")
       },
     },
-    session: { prompt: async input => { prompts.push(input) } },
+    session: {
+      prompt: async input => { prompts.push(input) },
+      hook: async (name, callback) => {
+        if (name === "context") onContext = callback
+      },
+      context: async input => {
+        assert.deepEqual(input, { sessionID })
+        return history
+      },
+    },
   })
   function invoke(prompt = { text: "" }, delivery = "steer") {
     const command = commands.find(c => c.name === "orchestrate")
     assert.ok(command, "missing /orchestrate")
     return command.execute({ sessionID, prompt, delivery })
   }
-  return { commands, skills, prompts, checks, invoke }
+  return { commands, skills, prompts, checks, invoke, history, onContext }
 }
 
 test("setup registers just the hidden bundled body and command without prompting", async () => {
@@ -55,6 +66,7 @@ test("checks permission then submits one same-session handoff preserving offsets
   const { invoke, prompts, checks } = await host()
   const prompt = {
     text: "@a @file $other\n  !`literal`  ",
+    metadata: { source: "fixture" },
     agents: [{ name: "a", mention: { start: 0, end: 2, text: "@a" } }],
     files: [{ uri: "file:///file", mention: { start: 3, end: 8, text: "@file" } }],
     skills: [{ id: "other", mention: { start: 9, end: 15, text: "$other" } }],
@@ -67,6 +79,7 @@ test("checks permission then submits one same-session handoff preserving offsets
   assert.match(text.slice(prompt.text.length), /orchestrat/i)
   assert.deepEqual({ ...rest, text: prompt.text }, {
     ...prompt, sessionID, delivery: "queue", skills: [...prompt.skills, { id }],
+    metadata: { source: "fixture", [id]: true },
   })
 })
 
@@ -74,7 +87,32 @@ test("empty arguments hand off the discussion using steer delivery", async () =>
   const { invoke, prompts } = await host()
   await invoke()
   assert.match(prompts[0].text, /orchestrat/i)
-  assert.deepEqual(prompts, [{ sessionID, delivery: "steer", text: prompts[0].text, skills: [{ id }] }])
+  assert.deepEqual(prompts, [{ sessionID, delivery: "steer", text: prompts[0].text, skills: [{ id }], metadata: { [id]: true } }])
+})
+
+test("only an interrupted command turn pauses, across repeated background wakes", async () => {
+  const { history, invoke, prompts, onContext } = await host()
+  await invoke()
+  const command = { type: "user", id: "first", metadata: prompts[0].metadata, skills: prompts[0].skills }
+  const idle = { type: "idle", outcome: "succeeded" }
+  const interrupted = { type: "idle", outcome: "interrupted" }
+  const notice = { type: "synthetic" }
+  async function check(paused) {
+    const event = { sessionID, messages: [command, notice], tools: { shell: {}, edit: {} }, system: [] }
+    await onContext(event)
+    assert.deepEqual(Object.keys(event.tools), paused ? [] : ["shell", "edit"])
+    assert.equal(event.system.length, paused ? 1 : 0)
+  }
+  history.push(interrupted, command, idle, notice)
+  await check(false)
+  history.push(interrupted, notice)
+  await check(true)
+  history.push(idle, notice)
+  await check(true)
+  history.push({ type: "user", text: "New task" }, interrupted, notice)
+  await check(false)
+  history.push(command)
+  await check(false)
 })
 
 test("an existing skill mention survives without a duplicate", async () => {
@@ -87,7 +125,8 @@ test("an existing skill mention survives without a duplicate", async () => {
 
 test("an existing command wins", async () => {
   const prior = { name: "orchestrate", description: "Existing" }
-  const { commands } = await host({ commands: [prior] })
+  const { commands, onContext } = await host({ commands: [prior] })
+  assert.equal(onContext, undefined)
   assert.deepEqual(commands, [prior])
 })
 

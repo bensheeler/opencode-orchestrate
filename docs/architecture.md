@@ -10,11 +10,12 @@ detail after compaction, so the lead needs a recoverable record.
 1. OpenCode loads the package's default server export. `setup` reads the
    bundled `skills/opencode-orchestrate/SKILL.md` relative to the module,
    registers a skill hidden from the model's advertised list and adds the
-   `orchestrate` command. There is no session hook, automatic trigger, custom
-   agent or prompt on startup.
+   `orchestrate` command and a context hook for interrupted handoffs.
+   There is no automatic trigger, custom agent or prompt on startup.
 2. The command checks the session's `skill` permission and the selected
    definition. It submits a user prompt with a structured skill attachment
-   to the invoking session. Preserve delivery, arguments, mentions, files,
+   and an `opencode-orchestrate` metadata flag to the invoking session.
+   Preserve delivery, arguments, mentions, files,
    agents and other skills. Keep the current agent, model and restrictions.
 3. OpenCode supplies the Markdown body. The lead uses native tools, including
    background subagents where permitted. It owns integration and acceptance.
@@ -23,8 +24,9 @@ detail after compaction, so the lead needs a recoverable record.
    messages, the handoff remains in session history. There is no toggle,
    polling loop, background service or automatic resumption.
 
-**Control boundary.** Registration, opt-in routing and the permission check
-are code. Interpreting discussion, choosing workers, honoring exclusions,
+**Control boundary.** Registration, opt-in routing, permission checks and
+removing tools on interrupted command turns are code. Interpreting discussion,
+choosing workers, honoring exclusions,
 writing checkpoints, handling interruptions, reviewing, testing and stopping
 are instructions. They depend on the agent and its available tools. There is
 no model-independent guarantee of execution or isolation. Treat plugins
@@ -47,6 +49,23 @@ and the continuation with no interruption notice between them. The skill
 therefore treats a request to continue as a reason to check the current
 artifacts again. A new `/orchestrate` reattaches the instructions if compaction
 removed them. No plugin hook scans unrelated turns for “continue.”
+
+The [context hook](https://opencode.ai/docs/build/plugins/server/#model-requests)
+checks message metadata before reading stored context. If the latest real
+user message is a marked command and an interrupted idle entry follows it,
+the hook removes tools from the outgoing lead request and adds a temporary
+pause instruction. Synthetic messages and successful idle entries do not
+clear the pause. The next delivered user prompt (including a queued one)
+starts a new turn with normal permissions. The skill still requires user
+authorization to resume the old work.
+
+Before compaction the plugin remembers the session ID, command message ID
+and pause state in memory. A later ordinary user turn clears that entry.
+Reloading the plugin loses this fallback if compaction removed the original
+record. Protection covers the command turn only. Plain follow-ups and
+standalone skill use lack that protection. Use `/orchestrate` again to
+protect another turn. The hook does not cancel workers or in-flight actions,
+prevent model calls, alter stored permissions or constrain later plugins.
 
 **Collisions.** Prefer an existing command visible at setup. Preserve an
 existing skill ID and reject invocation if the active definition is missing

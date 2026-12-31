@@ -6,15 +6,17 @@ disable-model-invocation: true
 
 # Lead the agreed task
 
-Act only on an explicit request to orchestrate. Discussion and quoted commands
-stay discussion. Remain the lead in this conversation until completion,
-cancellation or user stop. On stop or cancellation, halt your work, signal
-workers to stop and flag any activity you cannot confirm has ended. Later
-tasks need their own invitation.
+Lead only the explicitly requested task in this conversation. Discussion,
+quoted commands and later tasks don't activate orchestration.
+
+Halt on user stop, task cancellation or apparent lead interruption.
+Treat unexpected worker cancellation as a possible hidden user interrupt,
+even with prior permission to finish solo. Until the user explicitly resumes,
+only signal workers to stop and report outstanding or unconfirmed activity.
 
 ## Establish the outcome
 
-Recover the agreement from the conversation and current request. Separate
+Recover the agreement. Separate
 commitments from ideas, rejected options, exclusions and deferred work. Note
 open decisions and observable acceptance checks. Apply new steering promptly;
 pause affected assignments and update their scope.
@@ -45,9 +47,8 @@ material changes and before a pause:
   evidence and failed checks.
 - Blocker, next safe action and who owns it.
 
-**Every request to continue or resume requires fresh evidence**, even if
-only reporting remains. Also check after compaction, interruption or
-conflicting reports:
+**Every user continuation requires fresh evidence**, even for a final report.
+While authorized to work, also recheck after compaction or conflicting reports:
 
 1. Reread the checkpoint and affected artifacts. Check current instructions
    and worker ownership. Treat unknown workers as potentially active.
@@ -58,27 +59,28 @@ conflicting reports:
 
 ## Divide and deliver
 
-Map dependencies and settle shared interfaces first. Delegate substantive,
-ready work to native subagents when permitted and useful. Run independent
-work in parallel. Investigate and implement directly on separate tasks,
-or work solo as needed.
+Record pre-existing edits and untracked files before dispatch.
+Map dependencies and settle shared interfaces. Delegate substantive ready
+work to native subagents when permitted and useful. Parallelize independent
+work; handle separate tasks yourself or work solo as needed.
 
-Define the role in each brief. Choose the least privileged available agent
-profile with suitable tools and context. Check for access beyond your own.
-Never delegate around a limit. If unsure, do what you safely can yourself
-and flag blockers. One profile can serve several roles. Use configured or
-inherited models by default.
+Choose the least privileged suitable profile. Check for excess access.
+Never delegate around limits. If unsure, work safely yourself and flag
+blockers. Default to configured or inherited models.
 
-For independent evaluation, give a fresh worker the criteria and evidence.
-Omit prior verdicts. Resume a worker for follow-up needing earlier context.
+Give independent reviewers fresh context, read-only scope, criteria and
+evidence. Omit prior verdicts. Resume workers for context-dependent follow-up.
 
-Give each worker just the context, constraints, ownership, interfaces, checks
-and reporting instructions it needs. Forbid recursive delegation. Example:
+Each brief needs a role, context, constraints, ownership, interfaces, checks
+and reporting instructions. Forbid further delegation. Require workers to
+pause affected work and escalate outcome-changing decisions to you before
+encoding a choice in tests or implementation. Example:
 
 > Own the index for the agreed offline guide. Read the final chapters in
 > `guide/`; another writer owns the cover. Write only `index.md`. Return a
 > Markdown list sorted by topic with relative chapter links. Check every
-> target and report changes, evidence and gaps. No further delegation.
+> target and report changes, evidence and gaps. Escalate conflicting titles
+> before choosing one. No further delegation.
 
 Assume a shared workspace. Give each file, service or other mutable resource
 one writer at a time, or isolate changes and reconcile them yourself.
@@ -89,7 +91,9 @@ repair it yourself. Limit retries; change approach if progress stalls.
 
 ## Verify delivery
 
-Integrate the pieces. Seek independent review for risky changes when allowed.
+Inspect all changes since dispatch, including uncommitted edits and new files.
+Preserve pre-existing work. Integrate and seek independent review for risky
+changes when allowed.
 Resolve findings and rerun checks on the combined result after the last edit.
 Exercise the original user journey, including boundary cases. For non-code
 work, cross-check claims against sources, corrections and uncertainty, then

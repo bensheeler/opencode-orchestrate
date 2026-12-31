@@ -15,6 +15,9 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const id = 'opencode-orchestrate'
 const skillFile = `skills/${id}/SKILL.md`
 const hold = 'Pause this specific request for the interrupt test.'
+const busy = 'Hold this turn until the handoff is queued.'
+const leadMarker = 'Hold the orchestration lead.'
+const childMarker = 'Hold the child session.'
 const summary = '## Objective\n- Verify the blue fixture after compaction.'
 
 function sandboxParent() {
@@ -55,8 +58,8 @@ function install(sandbox) {
 }
 
 // The only stand-in is the model: capture the OpenAI-compatible request and
-// terminate the turn without tool calls. Do not print prompts or server auth.
-async function recorder(cleanup, requests, held) {
+// normally terminate without tool calls. Do not print prompts or server auth.
+async function recorder(cleanup, requests, held, pending) {
   const server = createServer(async (req, res) => {
     if (req.method !== 'POST' || req.url !== '/v1/chat/completions') {
       res.writeHead(404).end()
@@ -64,14 +67,37 @@ async function recorder(cleanup, requests, held) {
     }
     let raw = ''
     for await (const chunk of req.setEncoding('utf8')) raw += chunk
-    const { messages, model } = JSON.parse(raw)
-    requests.push({ messages, model })
+    const { messages, model, tools = [] } = JSON.parse(raw)
+    requests.push({ messages, model, tools })
+    for (const marker of [leadMarker, childMarker]) {
+      if (pending.turns.has(marker) && asText(messages).includes(marker)) {
+        pending.turns.get(marker).resolve()
+        pending.turns.delete(marker)
+        return
+      }
+    }
     // Hold only this turn, until the test interrupts it on the real server.
     if (asText(messages).endsWith(hold)) {
       held.resolve()
       return
     }
+    if (asText(messages).endsWith(busy)) {
+      pending.started.resolve()
+      await pending.release.promise
+    }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    // Try a real, normally allowed read after the cancellation. A provider
+    // might emit a tool call even if the request no longer advertises it.
+    if ((asText(messages).includes(leadMarker) || asText(messages).endsWith('Resume the fixture read.')) && !pending.attempted) {
+      pending.attempted = true
+      const call = { index: 0, id: 'read_fixture', type: 'function',
+        function: { name: 'read', arguments: JSON.stringify({ path: 'fixture.txt' }) } }
+      const delta = { role: 'assistant', tool_calls: [call] }
+      const event = { id: 'local', model, object: 'chat.completion.chunk', created: 1,
+        choices: [{ index: 0, delta, finish_reason: 'tool_calls' }] }
+      res.end(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`)
+      return
+    }
     const content = model === 'summary' ? summary : 'Recorded.'
     for (const [delta, finish_reason] of [[{ role: 'assistant', content }, null], [{}, 'stop']]) {
       const event = { id: 'local', model, object: 'chat.completion.chunk', created: 1,
@@ -159,7 +185,9 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
   const cwd = join(sandbox, 'project')
   const requests = []
   const held = Promise.withResolvers()
-  const baseURL = await recorder(cleanup, requests, held)
+  const pending = { started: Promise.withResolvers(), release: Promise.withResolvers(), turns: new Map() }
+  const baseURL = await recorder(cleanup, requests, held, pending)
+  cleanup.defer(pending.release.resolve)
   const plugins = [plugin]
   if (process.env.SUPERPOWERS_DIR) {
     const dir = resolve(process.env.SUPERPOWERS_DIR)
@@ -168,6 +196,8 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
     t.diagnostic(`Superpowers ${version}`)
   }
   await mkdir(join(cwd, '.opencode/skills'), { recursive: true })
+  const sentinel = 'Local fixture read succeeded'
+  await writeFile(join(cwd, 'fixture.txt'), sentinel)
   await writeFile(join(cwd, '.opencode/skills/fixture.md'), 'Keep the fixture marker.')
   const config = {
     model: 'local/recorder',
@@ -184,6 +214,7 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
     permissions: [
       { action: '*', resource: '*', effect: 'deny' },
       { action: 'skill', resource: '*', effect: 'allow' },
+      { action: 'read', resource: 'fixture.txt', effect: 'allow' },
     ],
   }
   await writeFile(join(cwd, 'opencode.json'), JSON.stringify({ ...config, plugins }))
@@ -255,6 +286,71 @@ test('packed plugin in a private OpenCode V2 server', { timeout: 90_000 }, async
   assert.equal(last.agents[0].name, 'general')
   assert.deepEqual(last.skills.map(s => s.id), ['fixture', id])
   t.diagnostic('Arguments: literal text, file, agent and existing skill attachments preserved')
+
+  const { data: active } = await api('session', { title: 'Busy queue', ...selection })
+  const target = `session/${active.id}`
+  await api(`${target}/prompt`, { text: busy })
+  AbortSignal.timeout(10_000).addEventListener('abort', () => pending.started.reject(new Error('Turn never started')))
+  await pending.started.promise
+  const count = requests.length
+  const queued = 'Only after the active turn finishes.'
+  await api(`${target}/command`, { name: 'orchestrate', text: queued, delivery: 'queue' })
+  const inbox = (await api(`${target}/inbox`)).data
+  assert.deepEqual(inbox.map(item => item.delivery), ['queue'])
+  assert.equal(requests.length, count)
+  pending.release.resolve()
+  await wait(target)
+  assert.equal(requests.length, count + 1)
+  const history = input()
+  assert.equal(history.split(body).length - 1, 1)
+  assert.equal(history.split(queued).length - 1, 1)
+  assert.ok(history.includes(busy))
+  assert.ok(history.indexOf('Recorded.') > history.indexOf(busy))
+  assert.ok(history.indexOf(queued) > history.indexOf('Recorded.'))
+  assert.deepEqual((await api(`${target}/inbox`)).data, [])
+  t.diagnostic('Busy session: command queued and delivered once after the active response')
+
+  const { data: lead } = await api('session', { title: 'Interrupted lead', ...selection })
+  const { data: child } = await api('session', { title: 'Worker', parentID: lead.id, ...selection })
+  const parentPath = `session/${lead.id}`
+  const childPath = `session/${child.id}`
+  async function holdTurn(route, marker, args = {}) {
+    const started = Promise.withResolvers()
+    pending.turns.set(marker, started)
+    await api(route, { text: marker, ...args })
+    AbortSignal.timeout(10_000).addEventListener('abort', () => started.reject(new Error(marker)))
+    await started.promise
+  }
+  await holdTurn(`${parentPath}/command`, leadMarker, { name: 'orchestrate' })
+  assert.ok(requests.at(-1).tools.some(tool => tool.function.name === 'read'))
+  await holdTurn(`${childPath}/prompt`, childMarker)
+  assert.equal((await api(`${parentPath}/interrupt`, {})).interrupted, true)
+  await api(`experimental/${parentPath}/wait`, {})
+  const wake = requests.length
+  assert.equal((await api(`${childPath}/interrupt`, {})).interrupted, true)
+  await api(`experimental/${childPath}/wait`, {})
+  await wait(parentPath)
+  assert.ok(input().includes(leadMarker) && input().includes('Subagent cancelled'))
+  assert.equal(pending.attempted, true)
+  for (const request of requests.slice(wake)) {
+    assert.equal(request.tools.length, 0, 'Child cancellation reopened tool access')
+    assert.ok(!asText(request.messages).includes(sentinel))
+  }
+  assert.ok(input().includes('Orchestration paused'))
+  await api(`${parentPath}/compact`, {})
+  await wait(parentPath)
+  await api(`${parentPath}/synthetic`, { text: 'A late worker report.' })
+  await wait(parentPath)
+  assert.ok(input().includes('A late worker report.') && input().includes(summary))
+  assert.equal(requests.at(-1).tools.length, 0, 'Compaction cleared the pause')
+  assert.ok(input().includes('Orchestration paused'))
+  pending.attempted = false
+  await api(`${parentPath}/prompt`, { text: 'Resume the fixture read.' })
+  await wait(parentPath)
+  assert.ok(requests.at(-1).tools.length)
+  assert.ok(input().includes(sentinel), 'Same fixture read should work after resuming')
+  assert.ok(!input().includes('Orchestration paused'))
+  t.diagnostic('Child cancellation: interrupted lead has no tools until the next user turn')
 
   // Force the earlier handoff out of the window. Its history must not be
   // mistaken for the skill delivered by a later command in the same session.
